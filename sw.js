@@ -1,4 +1,4 @@
-const CACHE_NAME = "alfredplay-shell-v2";
+const CACHE_NAME = "alfredplay-shell-v3";
 const SHELL_ASSETS = [
   "/alfredplay.html",
   "/manifest.json"
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   if (
     req.method !== "GET" ||
     url.pathname.startsWith("/.netlify/functions/") ||
-    req.headers.has("range") ||
+    url.headers.has("range") ||
     url.pathname.endsWith(".mp4")
   ) {
     return;
@@ -36,6 +36,14 @@ self.addEventListener("fetch", (event) => {
 
   // Only handle same-origin static assets
   if (url.origin !== self.location.origin) return;
+
+  // Always fetch catalog.json fresh so posters/series update automatically
+  if (url.pathname.endsWith("/catalog.json")) {
+    event.respondWith(
+      fetch(req, { cache: "no-store" }).catch(() => caches.match(req))
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(req)
