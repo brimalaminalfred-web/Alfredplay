@@ -4,6 +4,7 @@ import { connectLambda, getStore } from "@netlify/blobs";
 const REQUIRED_AMOUNT_NLE = 20;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const ALLOWED_METHODS = new Set(["Orange Money", "Afrimoney"]);
+const ALERT_TIMEOUT_MS = 5000;
 
 function normalizeContactKey(raw) {
   return String(raw || "").trim().replace(/\s+/g, "").toLowerCase();
@@ -39,6 +40,7 @@ async function sendPaymentAlert(record, customerName) {
       fetch(discordUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
         body: JSON.stringify({
           content: `🔔 **AlfredPlay Pending Payment**\n${summary}`,
         }),
@@ -55,6 +57,7 @@ async function sendPaymentAlert(record, customerName) {
           Priority: "high",
           Tags: "money_with_wings,bell",
         },
+        signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
         body: summary,
       }).catch((err) => console.error("ntfy alert failed:", err))
     );
@@ -65,6 +68,7 @@ async function sendPaymentAlert(record, customerName) {
       fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
         body: JSON.stringify({
           event: "pending_payment",
           record,
