@@ -340,14 +340,20 @@
     }
 
     async function saveEpisodeForOffline(epId, sourceUrl) {
-      if (!sourceUrl || sourceUrl.startsWith('blob:')) return;
+      if (!sourceUrl || sourceUrl.startsWith('blob:')) return false;
+      let cached = false;
       try {
         if ('caches' in window && navigator.onLine) {
           const cache = await caches.open(OFFLINE_VIDEO_CACHE);
           const existing = await cache.match(sourceUrl);
-          if (!existing) {
+          if (existing) {
+            cached = true;
+          } else {
             const resp = await fetch(sourceUrl, { mode: 'cors' });
-            if (resp && resp.ok) await cache.put(sourceUrl, resp.clone());
+            if (resp && resp.ok) {
+              await cache.put(sourceUrl, resp.clone());
+              cached = true;
+            }
           }
         }
       } catch {}
@@ -355,6 +361,7 @@
         state.watchedOfflineEpisodes.push(epId);
         saveState();
       }
+      return cached;
     }
 
     async function getOfflineVideoUrl(epId, sourceUrl) {
@@ -521,8 +528,9 @@
       document.getElementById('seriesCountLabel').textContent = `${filtered.length} series`;
       const topEps = [...getAllEpisodesFlat()].sort((a, b) => b.views - a.views).slice(0, 6);
       document.getElementById('trendingRow').innerHTML = topEps.map(ep => {
-        const locked = !isEpisodeWatchedOffline(ep.id) && !isEpisodeFree(ep.num) && !isSeriesUnlocked(ep.series.id);
-        return `<div onclick="openFeedEpisode('${ep.id}')" class="shrink-0 w-40 cursor-pointer"><div class="relative h-60 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900"><img src="${ep.series.poster}" class="w-full h-full object-cover" /><div class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-black ${locked ? 'bg-apRed' : 'bg-emerald-500 text-black'}">${locked ? 'LOCKED' : 'FREE'}</div><div class="absolute bottom-2 inset-x-2 text-xs font-bold truncate">${ep.series.title} • Ep ${ep.num}</div></div></div>`;
+        const offline = isEpisodeWatchedOffline(ep.id);
+        const locked = !offline && !isEpisodeFree(ep.num) && !isSeriesUnlocked(ep.series.id);
+        return `<div onclick="openFeedEpisode('${ep.id}')" class="shrink-0 w-40 cursor-pointer"><div class="relative h-60 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900"><img src="${ep.series.poster}" class="w-full h-full object-cover" /><div class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-black ${offline ? 'bg-sky-500 text-black' : locked ? 'bg-apRed' : 'bg-emerald-500 text-black'}">${offline ? 'OFFLINE' : locked ? 'LOCKED' : 'FREE'}</div><div class="absolute bottom-2 inset-x-2 text-xs font-bold truncate">${ep.series.title} • Ep ${ep.num}</div></div></div>`;
       }).join('');
       document.getElementById('popularSeriesGrid').innerHTML = filtered.map(s => `
         <div class="rounded-2xl overflow-hidden bg-apCard border border-white/10 flex flex-col">
@@ -545,6 +553,7 @@
     async function resolveProtectedVideo(ep) {
       const offlineUrl = await getOfflineVideoUrl(ep.id, ep.videoUrl);
       if (offlineUrl) return offlineUrl;
+      if (navigator.onLine === false) return '';
       if (ep.videoUrl) return ep.videoUrl;
       if (protectedVideoUrls[ep.id]) return protectedVideoUrls[ep.id];
       const phoneKey = getCustomerPhoneKey();
@@ -570,6 +579,8 @@
         const offlineReady = isEpisodeWatchedOffline(ep.id);
         const locked = !offlineReady && !isEpisodeFree(ep.num) && !unlocked;
         const liked = state.likedEpisodes.includes(ep.id);
+        const commentCount = state.comments.filter(c => c.episodeId === ep.id).length;
+        const following = Boolean(state.followingOfficial);
         return `
           <div class="snap-slide relative w-full overflow-hidden flex items-end protected-media bg-black" data-idx="${idx}" data-ep-id="${ep.id}" data-series-id="${ep.series.id}" data-ep-num="${ep.num}" oncontextmenu="return false;">
             <div class="absolute inset-0 flex items-center justify-center bg-black" onclick="toggleControlsOnTap(this.closest('.snap-slide'))">
@@ -583,12 +594,37 @@
                 <button onclick="openPaymentModal('${ep.series.id}')" class="px-7 py-3 rounded-full gold-gradient text-black text-sm font-black">Unlock Full Series • NLe 20</button>
               </div>
             ` : ''}
-            <div class="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4 ap-overlay-ui">
-              <button onclick="toggleLike('${ep.id}')" class="flex flex-col items-center gap-1"><div class="w-11 h-11 rounded-full bg-black/50 border border-white/15 flex items-center justify-center ${liked ? 'text-apRed' : 'text-white'}"><i data-lucide="heart" class="w-5 h-5 ${liked ? 'fill-current' : ''}"></i></div><span class="text-[11px] font-bold">${formatNumber(ep.likes + (liked ? 1 : 0))}</span></button>
-              <button onclick="openComments('${ep.id}')" class="flex flex-col items-center gap-1"><div class="w-11 h-11 rounded-full bg-black/50 border border-white/15 flex items-center justify-center text-white"><i data-lucide="message-circle" class="w-5 h-5"></i></div></button>
+            <div class="absolute right-3 bottom-24 z-30 flex flex-col items-center gap-3.5 ap-overlay-ui">
+              <button onclick="event.stopPropagation(); toggleFollow()" class="flex flex-col items-center gap-1" title="Follow AlfredPlay">
+                <div class="w-11 h-11 rounded-full ${following ? 'bg-apGold text-black border-apGold' : 'bg-black/60 text-white border-white/20'} border flex items-center justify-center transition">
+                  <i data-lucide="${following ? 'user-check' : 'user-plus'}" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[10px] font-bold">${following ? 'Following' : 'Follow'}</span>
+              </button>
+              <button onclick="event.stopPropagation(); toggleLike('${ep.id}')" class="flex flex-col items-center gap-1" title="Like">
+                <div class="w-11 h-11 rounded-full bg-black/60 border border-white/20 flex items-center justify-center ${liked ? 'text-apRed' : 'text-white'} transition">
+                  <i data-lucide="heart" class="w-5 h-5 ${liked ? 'fill-current' : ''}"></i>
+                </div>
+                <span class="text-[10px] font-bold">${formatNumber(ep.likes + (liked ? 1 : 0))}</span>
+              </button>
+              <button onclick="event.stopPropagation(); openComments('${ep.id}')" class="flex flex-col items-center gap-1" title="Comments">
+                <div class="w-11 h-11 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white transition">
+                  <i data-lucide="message-circle" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[10px] font-bold">${formatNumber(commentCount)}</span>
+              </button>
+              <button onclick="event.stopPropagation(); shareEpisode('${ep.id}')" class="flex flex-col items-center gap-1" title="Share">
+                <div class="w-11 h-11 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white transition">
+                  <i data-lucide="share-2" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[10px] font-bold">Share</span>
+              </button>
             </div>
             <div class="relative z-10 w-full p-4 pr-16 pb-6 pointer-events-none ap-overlay-ui">
-              <span class="text-xs font-bold text-apGold">${ep.series.title} • Ep ${ep.num}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-apGold">${ep.series.title} • Ep ${ep.num}</span>
+                ${offlineReady ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[9px] font-bold">Offline Ready</span>' : ''}
+              </div>
               <h3 class="text-lg font-black">${ep.title}</h3>
             </div>
           </div>
@@ -600,13 +636,26 @@
         if (!video) return;
         video.addEventListener('play', () => scheduleAutoHideControls(slide));
         video.addEventListener('pause', () => { clearTimeout(hideTimers.get(slide.dataset.epId)); slide.classList.remove('controls-hidden'); });
-        video.addEventListener('ended', async () => {
-          const ep = getAllEpisodesFlat().find(x => x.id === slide.dataset.epId);
-          const src = ep?.videoUrl || protectedVideoUrls[slide.dataset.epId] || video.currentSrc || '';
-          await saveEpisodeForOffline(slide.dataset.epId, src);
+        video.addEventListener('ended', () => {
+          const epId = slide.dataset.epId;
+          const ep = getAllEpisodesFlat().find(x => x.id === epId);
+          const src = ep?.videoUrl || protectedVideoUrls[epId] || video.currentSrc || '';
+
+          // 1) Immediately scroll down to the next episode
           const nextIdx = Number(slide.dataset.idx) + 1;
           const nextSlide = container.querySelector(`.snap-slide[data-idx="${nextIdx}"]`);
-          if (nextSlide) nextSlide.scrollIntoView({ behavior: 'smooth' });
+          if (nextSlide) {
+            nextSlide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const nextVideo = nextSlide.querySelector('video');
+            if (nextVideo) {
+              setTimeout(() => { nextVideo.muted = isMuted; nextVideo.play().catch(() => {}); }, 450);
+            }
+          }
+
+          // 2) Save the finished episode in Cache Storage for offline replay (no data on rewatch)
+          saveEpisodeForOffline(epId, src).then((cached) => {
+            if (cached) showToast('Saved for offline rewatch!');
+          });
         });
       });
 
@@ -635,12 +684,41 @@
     }
 
     function toggleMute() { isMuted = !isMuted; document.querySelectorAll('#snapFeedContainer video').forEach(v => v.muted = isMuted); }
+    function toggleFollow() {
+      state.followingOfficial = !state.followingOfficial;
+      saveState();
+      renderFeed();
+      const name = state.currentUser?.name || 'Guest Viewer';
+      const contact = state.currentUser?.phone || state.currentUser?.email || '';
+      postStats({ action: 'follow', delta: state.followingOfficial ? 1 : -1, name, contact });
+      showToast(state.followingOfficial ? 'Following AlfredPlay!' : 'Unfollowed');
+    }
     function toggleLike(epId) {
       const i = state.likedEpisodes.indexOf(epId);
       const liked = i < 0;
       if (liked) state.likedEpisodes.push(epId); else state.likedEpisodes.splice(i, 1);
       saveState(); renderFeed();
       postStats({ action: 'like', delta: liked ? 1 : -1 });
+    }
+    async function shareEpisode(epId) {
+      const ep = getAllEpisodesFlat().find(x => x.id === epId);
+      const shareData = {
+        title: ep ? `${ep.series.title} • Ep ${ep.num}` : 'AlfredPlay',
+        text: ep ? `Watch ${ep.series.title} — Episode ${ep.num}: ${ep.title} on AlfredPlay!` : 'Watch series on AlfredPlay!',
+        url: window.location.origin + '/alfredplay.html',
+      };
+      try {
+        if (navigator.share) {
+          await navigator.share(shareData);
+          return;
+        }
+      } catch {}
+      try {
+        await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+        showToast('Link copied to share!');
+      } catch {
+        showToast('Share ready: ' + shareData.url);
+      }
     }
     function openComments(epId) { currentCommentsEpisodeId = epId; renderCommentsList(); openModal('commentsDrawer'); }
     function renderCommentsList() {
@@ -656,7 +734,7 @@
       const author = state.currentUser?.name || 'Guest';
       state.comments.unshift({ id: 'c-' + Date.now(), episodeId: currentCommentsEpisodeId, author, text });
       input.value = '';
-      saveState(); renderCommentsList();
+      saveState(); renderCommentsList(); renderFeed();
       postStats({ action: 'comment', epId: currentCommentsEpisodeId, author, text });
     }
 
@@ -762,7 +840,13 @@
         body = `<div class="rounded-2xl bg-apCard border border-white/10 p-5 space-y-3"><button onclick="loadPendingPayments()" class="px-4 py-2 rounded-xl gold-gradient text-black text-xs font-black">Refresh</button><p id="adminPaymentsStatus" class="text-xs text-zinc-400"></p><div id="adminPaymentsList" class="grid gap-3"></div></div>`;
       } else {
         const st = adminStatsCache || { likesCount: 0, followers: [], visitors: [], comments: [] };
-        body = `<div class="grid sm:grid-cols-2 gap-4"><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Total Likes</div><div class="text-2xl font-black text-apGold">${st.likesCount}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Followers</div><div class="text-2xl font-black">${st.followers.length}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Registered Visitors</div><div class="text-2xl font-black">${st.visitors.length}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Recent Comments</div><div class="space-y-1 mt-2 text-xs">${st.comments.slice(0, 8).map(c => `<div><strong>${c.author}:</strong> ${c.text}</div>`).join('') || 'None'}</div></div></div>`;
+        const followersHtml = (st.followers || []).map(f => `<div class="text-xs text-zinc-300">• ${typeof f === 'string' ? f : (f.name || f.contact || 'Follower')}</div>`).join('') || '<div class="text-xs text-zinc-500">No followers yet.</div>';
+        body = `<div class="grid sm:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Total Likes</div><div class="text-2xl font-black text-apGold">${st.likesCount}</div></div>
+          <div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Followers (${(st.followers || []).length})</div><div class="space-y-1 mt-2 max-h-40 overflow-y-auto">${followersHtml}</div></div>
+          <div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Registered Visitors</div><div class="text-2xl font-black">${(st.visitors || []).length}</div></div>
+          <div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Recent Comments</div><div class="space-y-1 mt-2 text-xs">${(st.comments || []).slice(0, 8).map(c => `<div><strong>${c.author}:</strong> ${c.text}</div>`).join('') || 'None'}</div></div>
+        </div>`;
       }
       el.innerHTML = `<div class="flex flex-wrap gap-2 items-center justify-between"><h2 class="text-2xl font-black">Admin Dashboard</h2><div class="flex gap-2">${tabs.map(t => `<button onclick="setAdminTab('${t.id}')" class="px-3.5 py-2 rounded-full text-xs font-bold border ${activeAdminTab === t.id ? 'gold-gradient text-black border-transparent' : 'bg-zinc-900 border-white/10'}">${t.label}</button>`).join('')}</div></div>${body}`;
     }
