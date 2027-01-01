@@ -284,27 +284,6 @@
           "free": true
         }
       ]
-    },
-    {
-      "id": "amazing-drama",
-      "title": "Amazing drama",
-      "category": "Drama",
-      "poster": "https://placehold.co/600x900/141418/d4af37?text=Amazing+Drama",
-      "description": "Rejected king found",
-      "priceNle": 20,
-      "accessDays": 30,
-      "episodes": [
-        {
-          "ep": 1,
-          "title": "Rejected crown King",
-          "free": true
-        },
-        {
-          "ep": 2,
-          "title": "Ep 2",
-          "free": true
-        }
-      ]
     }
   ]
 }
