@@ -42,11 +42,11 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    .snap-feed { scroll-snap-type: y mandatory; overflow-y: scroll; height: calc(100dvh - 124px); }
-    .snap-slide { scroll-snap-align: start; scroll-snap-stop: always; height: calc(100dvh - 124px); min-height: 520px; }
+    .snap-feed { scroll-snap-type: y mandatory; overflow-y: scroll; height: calc(100dvh - 172px); }
+    .snap-slide { scroll-snap-align: start; scroll-snap-stop: always; height: calc(100dvh - 172px); min-height: 460px; }
     @media (min-width: 768px) {
-      .snap-feed { height: calc(100vh - 140px); }
-      .snap-slide { height: calc(100vh - 140px); }
+      .snap-feed { height: calc(100vh - 156px); }
+      .snap-slide { height: calc(100vh - 156px); }
     }
 
     .protected-media { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -112,10 +112,20 @@
         <input type="text" oninput="handleSearch(this.value)" placeholder="Search series, drama, comedy..." class="w-full bg-zinc-900 border border-white/10 focus:border-apGold rounded-full pl-10 pr-4 py-1.5 text-sm text-white placeholder-zinc-500 outline-none" />
       </div>
     </div>
+
+    <!-- Top Navigation Bar (Moved from Bottom) -->
+    <nav class="border-t border-white/10 h-12 bg-black/70">
+      <div class="max-w-md mx-auto h-full grid grid-cols-4 items-center px-2">
+        <button onclick="switchView('home')" data-nav="home" class="nav-btn flex items-center justify-center gap-1.5 py-1 text-apGold"><i data-lucide="home" class="w-4 h-4"></i><span class="text-xs font-semibold">Home</span></button>
+        <button onclick="switchView('feed')" data-nav="feed" class="nav-btn flex items-center justify-center gap-1.5 py-1 text-zinc-400"><i data-lucide="play-circle" class="w-4 h-4"></i><span class="text-xs font-semibold">Feed</span></button>
+        <button onclick="switchView('account')" data-nav="account" class="nav-btn flex items-center justify-center gap-1.5 py-1 text-zinc-400"><i data-lucide="user-circle" class="w-4 h-4"></i><span class="text-xs font-semibold">Account</span></button>
+        <button onclick="openAdminGate()" data-nav="admin" class="nav-btn flex items-center justify-center gap-1.5 py-1 text-zinc-400"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span class="text-xs font-semibold">Admin</span></button>
+      </div>
+    </nav>
   </header>
 
   <!-- ===================== MAIN CONTENT ===================== -->
-  <main class="flex-1 pb-20">
+  <main class="flex-1 pb-6">
     <section id="view-home" class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-8">
       <div id="heroBanner" class="rounded-3xl overflow-hidden border border-white/10 bg-zinc-950 flex flex-col shadow-2xl"></div>
       <div class="space-y-3">
@@ -167,16 +177,6 @@
     <section id="view-account" class="hidden max-w-6xl mx-auto px-3 sm:px-6 pt-5 space-y-6"></section>
     <section id="view-admin" class="hidden max-w-7xl mx-auto px-3 sm:px-6 pt-5 space-y-6"></section>
   </main>
-
-  <!-- ===================== BOTTOM NAVIGATION ===================== -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 glass-dark border-t border-white/10 h-16">
-    <div class="max-w-md mx-auto h-full grid grid-cols-4 items-center px-2">
-      <button onclick="switchView('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-apGold"><i data-lucide="home" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Home</span></button>
-      <button onclick="switchView('feed')" data-nav="feed" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="play-circle" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Feed</span></button>
-      <button onclick="switchView('account')" data-nav="account" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="user-circle" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Account</span></button>
-      <button onclick="openAdminGate()" data-nav="admin" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Admin</span></button>
-    </div>
-  </nav>
 
   <!-- ===================== MODALS & DRAWERS ===================== -->
   <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -505,7 +505,7 @@
               <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Ep 1–3 FREE</span>
             </div>
             <h1 class="text-2xl sm:text-4xl font-black">${featured.title}</h1>
-            <p class="text-xs sm:text-sm text-zinc-300 max-w-2xl">${featured.description}</p>
+            <p class="text-xs sm:text-sm text-zinc-300 max-w-2xl whitespace-normal break-words">${featured.description}</p>
             <div class="flex flex-wrap gap-3 pt-1">
               <button onclick="openFeedEpisode('${featured.episodes[0]?.id || ''}')" class="px-5 py-2.5 rounded-full red-gradient text-white text-sm font-bold">Watch Free Ep 1</button>
               <button onclick="openPaymentModal('${featured.id}')" class="px-5 py-2.5 rounded-full bg-white/10 border border-apGold/50 text-apGold text-sm font-bold">Unlock All • NLe 20</button>
@@ -528,7 +528,7 @@
         <div class="rounded-2xl overflow-hidden bg-apCard border border-white/10 flex flex-col">
           <div class="relative h-48 cursor-pointer" onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')"><img src="${s.poster}" class="w-full h-full object-cover" /></div>
           <div class="p-4 space-y-3">
-            <div><h3 class="text-base font-black">${s.title}</h3><p class="text-xs text-zinc-400 line-clamp-2">${s.description}</p></div>
+            <div><h3 class="text-base font-black">${s.title}</h3><p class="text-xs text-zinc-300 whitespace-normal break-words">${s.description}</p></div>
             <div class="grid grid-cols-2 gap-2">
               <button onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')" class="py-2 rounded-xl red-gradient text-white text-xs font-bold">Watch Now</button>
               <button onclick="openPaymentModal('${s.id}')" class="py-2 rounded-xl bg-zinc-900 border border-apGold/40 text-apGold text-xs font-bold">NLe 20</button>
@@ -612,12 +612,13 @@
                 <span class="text-[10px] font-bold">Share</span>
               </button>
             </div>
-            <div class="relative z-10 w-full p-4 pr-16 pb-6 pointer-events-none ap-overlay-ui">
+            <div class="relative z-10 w-full p-4 pr-16 pb-5 pointer-events-none ap-overlay-ui bg-gradient-to-t from-black/90 via-black/55 to-transparent">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold text-apGold">${ep.series.title} • Ep ${ep.num}</span>
                 ${offlineReady ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[9px] font-bold">Offline Ready</span>' : ''}
               </div>
               <h3 class="text-lg font-black">${ep.title}</h3>
+              ${ep.series.description ? `<p class="text-xs text-zinc-200 mt-1 whitespace-normal break-words leading-snug">${ep.series.description}</p>` : ''}
             </div>
           </div>
         `;
