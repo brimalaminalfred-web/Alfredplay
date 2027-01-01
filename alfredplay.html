@@ -585,7 +585,7 @@
           <div class="snap-slide relative w-full overflow-hidden flex items-end protected-media bg-black" data-idx="${idx}" data-ep-id="${ep.id}" data-series-id="${ep.series.id}" data-ep-num="${ep.num}" oncontextmenu="return false;">
             <div class="absolute inset-0 flex items-center justify-center bg-black" onclick="toggleControlsOnTap(this.closest('.snap-slide'))">
               ${(ep.videoUrl || !locked)
-                ? `<video ${ep.videoUrl ? `src="${ep.videoUrl}"` : ''} poster="${ep.series.poster}" preload="metadata" playsinline controls ${isMuted ? 'muted' : ''} controlsList="nodownload noplaybackrate" class="w-full h-full object-cover"></video>`
+                ? `<video ${ep.videoUrl ? `src="${ep.videoUrl}"` : ''} poster="${ep.series.poster}" preload="auto" playsinline controls ${isMuted ? 'muted' : ''} controlsList="nodownload noplaybackrate" class="w-full h-full object-cover"></video>`
                 : `<img src="${ep.series.poster}" class="w-full h-full object-cover opacity-90" />`}
             </div>
             ${locked ? `
@@ -674,6 +674,12 @@
             if (url && video.getAttribute('src') !== url) { video.src = url; video.load(); }
             video.muted = isMuted;
             video.play().catch(() => {});
+
+            // Preload the next episode while the current one plays
+            const nextIdx = Number(slide.dataset.idx) + 1;
+            const nextSlide = container.querySelector(`.snap-slide[data-idx="${nextIdx}"]`);
+            const nextVideo = nextSlide?.querySelector('video');
+            if (nextVideo) nextVideo.preload = 'auto';
           } else if (video) {
             video.pause();
           }
