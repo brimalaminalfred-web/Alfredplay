@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AlfredPlay — Watch. Scroll. Unlock. Enjoy.</title>
+  <!-- PWA & App Icons -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#d4af37" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            apBlack: '#000000',
+            apSurface: '#0d0d0f',
+            apCard: '#141418',
+            apRed: '#e50914',
+            apGold: '#d4af37',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background-color: #000000; color: #ffffff;
+      font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .snap-feed { scroll-snap-type: y mandatory; overflow-y: scroll; height: calc(100dvh - 124px); }
+    .snap-slide { scroll-snap-align: start; scroll-snap-stop: always; height: calc(100dvh - 124px); min-height: 520px; }
+    @media (min-width: 768px) {
+      .snap-feed { height: calc(100vh - 140px); }
+      .snap-slide { height: calc(100vh - 140px); }
+    }
+
+    .protected-media { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .glass-dark { background: rgba(10, 10, 12, 0.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .gold-gradient { background: linear-gradient(135deg, #f5d061 0%, #d4af37 50%, #9c7a19 100%); }
+    .red-gradient { background: linear-gradient(135deg, #ff2e38 0%, #e50914 60%, #a8060e 100%); }
+
+    .controls-hidden .ap-overlay-ui {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .ap-overlay-ui { transition: opacity 0.25s ease; }
+  </style>
+</head>
+<body class="bg-black text-white min-h-screen flex flex-col">
+
+  <!-- ===================== TOP HEADER ===================== -->
+  <header class="sticky top-0 z-40 glass-dark border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-1.5 flex items-center justify-end gap-2">
+      <button
+        id="installAppBtn"
+        type="button"
+        hidden
+        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-apGold/50 text-apGold text-[10px] font-bold tracking-wide hover:bg-amber-500/25 transition"
+      >
+        <span>↓</span>
+        <span>Get App</span>
+      </button>
+      <a
+        href="https://app.netlify.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/15 border border-teal-400/40 text-teal-300 text-[10px] font-bold tracking-wide hover:border-teal-300 transition"
+      >
+        <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+        Netlify
+      </a>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <button onclick="switchView('home')" class="flex items-center gap-2 shrink-0 text-left">
+        <div class="w-9 h-9 rounded-xl red-gradient flex items-center justify-center shadow-lg shadow-red-600/30 border border-amber-400/50">
+          <svg class="w-5 h-5 text-white translate-x-[1px]" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </div>
+        <div class="leading-tight">
+          <div class="text-lg sm:text-xl font-black tracking-tight"><span class="text-white">Alfred</span><span class="text-apGold">Play</span></div>
+          <div class="hidden sm:block text-[10px] tracking-widest uppercase text-zinc-400 font-semibold">Watch. Scroll. Unlock. Enjoy.</div>
+        </div>
+      </button>
+
+      <div class="hidden md:flex flex-1 max-w-md relative">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input id="globalSearchInput" type="text" oninput="handleSearch(this.value)" placeholder="Search movies, series, episodes..." class="w-full bg-zinc-900/90 border border-white/10 focus:border-apGold rounded-full pl-10 pr-4 py-2 text-sm text-white placeholder-zinc-500 outline-none transition" />
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openAdminGate()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-apGold/40 text-apGold text-xs font-semibold transition">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Admin</span>
+        </button>
+        <button id="headerAuthBtn" onclick="handleHeaderAuthClick()" class="flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full red-gradient hover:opacity-95 text-white text-xs sm:text-sm font-semibold shadow-md shadow-red-600/20 transition">
+          <i data-lucide="user" class="w-4 h-4"></i>
+          <span id="headerAuthLabel">Login</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileSearchWrap" class="md:hidden px-3 pb-2.5">
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input type="text" oninput="handleSearch(this.value)" placeholder="Search series, drama, comedy..." class="w-full bg-zinc-900 border border-white/10 focus:border-apGold rounded-full pl-10 pr-4 py-1.5 text-sm text-white placeholder-zinc-500 outline-none" />
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN CONTENT ===================== -->
+  <main class="flex-1 pb-20">
+    <section id="view-home" class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-8">
+      <div id="heroBanner" class="relative rounded-3xl overflow-hidden border border-white/10 bg-zinc-950 min-h-[260px] sm:min-h-[340px] flex items-end shadow-2xl"></div>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full gold-gradient inline-block"></span> Categories
+          </h2>
+          <span class="text-xs text-apGold font-medium">Fixed price: NLe 20 / 30 days</span>
+        </div>
+        <div id="categoryChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-apRed"></i> Trending Now</h2>
+          <button onclick="openFeedAt(0)" class="text-xs font-semibold text-apGold hover:underline flex items-center gap-1">Open Feed <i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        </div>
+        <div id="trendingRow" class="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2"></div>
+      </div>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><i data-lucide="clapperboard" class="w-5 h-5 text-apGold"></i> Popular Series</h2>
+          <span id="seriesCountLabel" class="text-xs text-zinc-400"></span>
+        </div>
+        <div id="popularSeriesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-amber-400"></i> Latest Episodes</h2>
+          <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">Ep 1–3 Always Free</span>
+        </div>
+        <div id="latestEpisodesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <section id="view-feed" class="hidden flex-col items-center justify-center w-full md:py-3">
+      <div class="relative w-full md:max-w-[440px] md:rounded-[28px] overflow-hidden md:border md:border-white/15 md:shadow-2xl bg-black">
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none ap-overlay-ui">
+          <div class="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-semibold tracking-wide text-zinc-200 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3 h-3 text-apGold"></i> Protected Streaming Only
+          </div>
+        </div>
+        <button onclick="toggleMute()" id="feedMuteBtn" class="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition ap-overlay-ui">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <div id="snapFeedContainer" class="snap-feed no-scrollbar protected-media"></div>
+      </div>
+    </section>
+
+    <section id="view-account" class="hidden max-w-6xl mx-auto px-3 sm:px-6 pt-5 space-y-6"></section>
+    <section id="view-admin" class="hidden max-w-7xl mx-auto px-3 sm:px-6 pt-5 space-y-6"></section>
+  </main>
+
+  <!-- ===================== BOTTOM NAVIGATION ===================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 glass-dark border-t border-white/10 h-16">
+    <div class="max-w-md mx-auto h-full grid grid-cols-4 items-center px-2">
+      <button onclick="switchView('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-apGold"><i data-lucide="home" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Home</span></button>
+      <button onclick="switchView('feed')" data-nav="feed" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="play-circle" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Feed</span></button>
+      <button onclick="switchView('account')" data-nav="account" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="user-circle" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Account</span></button>
+      <button onclick="openAdminGate()" data-nav="admin" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-zinc-400"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span class="text-[10px] font-semibold">Admin</span></button>
+    </div>
+  </nav>
+
+  <!-- ===================== MODALS & DRAWERS ===================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-zinc-950 border border-white/15 p-6 shadow-2xl space-y-4 relative">
+      <button onclick="closeModal('authModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <h3 class="text-xl font-black text-center">AlfredPlay Account</h3>
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-900 border border-white/10">
+        <button id="authTabLogin" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold bg-apRed text-white">Login</button>
+        <button id="authTabRegister" onclick="setAuthMode('register')" class="py-2 rounded-lg text-xs font-bold text-zinc-400">Register</button>
+      </div>
+      <form onsubmit="submitAuthForm(event)" class="space-y-3">
+        <div id="regNameWrap" class="hidden"><input id="authFullName" type="text" placeholder="Full Name" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm outline-none" /></div>
+        <div id="regPhoneWrap" class="hidden"><input id="authPhone" type="tel" placeholder="+232 76 123456" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm outline-none" /></div>
+        <input id="authEmail" type="email" required placeholder="you@example.com" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm outline-none" />
+        <input id="authPassword" type="password" required placeholder="Password" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3.5 py-2.5 text-sm outline-none" />
+        <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl red-gradient text-white text-sm font-bold">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="paymentModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-zinc-950 border border-apGold/40 p-6 shadow-2xl space-y-4 relative">
+      <button onclick="closeModal('paymentModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <div id="paymentStepForm" class="space-y-4">
+        <div>
+          <div class="text-xs uppercase tracking-wider text-apGold font-bold">Guest Checkout • No Registration Required</div>
+          <h3 id="paySeriesTitle" class="text-lg font-black">Series Name</h3>
+        </div>
+        <div class="rounded-2xl bg-zinc-900 border border-white/10 p-3.5 text-xs space-y-1">
+          <div><strong>Orange Money:</strong> <span class="font-mono text-orange-400">+23276655025</span></div>
+          <div><strong>Afrimoney:</strong> <span class="font-mono text-sky-300">+23290655025</span></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="selectPayMethod('Orange Money')" id="methodOrange" class="p-3 rounded-2xl border-2 border-orange-500 bg-orange-500/15 text-left text-xs font-bold">Orange Money</button>
+          <button type="button" onclick="selectPayMethod('Afrimoney')" id="methodAfri" class="p-3 rounded-2xl border-2 border-white/10 bg-zinc-900 text-left text-xs font-bold">Afrimoney</button>
+        </div>
+        <input id="payPhoneInput" type="tel" placeholder="Your Phone Number (e.g. +23276123456)" class="w-full rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm outline-none" />
+        <input id="payTxIdInput" type="text" placeholder="Transaction ID (from SMS receipt)" class="w-full rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm uppercase outline-none" />
+        <button onclick="processSeriesPayment()" class="w-full py-3.5 rounded-xl gold-gradient text-black text-sm font-black">Verify &amp; Unlock (NLe 20)</button>
+        <p id="payErrorMsg" class="text-[11px] text-center text-red-400 hidden"></p>
+      </div>
+      <div id="paymentStepLoading" class="hidden py-10 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-apGold/25 border-t-apGold animate-spin"></div>
+        <div class="text-sm font-bold">Verifying receipt...</div>
+      </div>
+      <div id="paymentStepSuccess" class="hidden py-6 text-center space-y-3">
+        <h4 id="paySuccessTitle" class="text-xl font-black">Submitted</h4>
+        <p id="paySuccessDesc" class="text-xs text-zinc-300"></p>
+        <button onclick="finishPaymentSuccess()" class="w-full py-3 rounded-xl red-gradient text-white text-sm font-bold">Watch Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="commentsDrawer" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center">
+    <div class="w-full max-w-lg rounded-t-3xl bg-zinc-950 border-t border-white/15 max-h-[78vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+        <h4 class="text-sm font-extrabold">Comments <span id="commentsCountBadge" class="text-apGold ml-1">0</span></h4>
+        <button onclick="closeModal('commentsDrawer')" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="commentsList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <form onsubmit="submitNewComment(event)" class="p-3 border-t border-white/10 flex gap-2 bg-black">
+        <input id="newCommentInput" type="text" placeholder="Write a comment..." required class="flex-1 rounded-full bg-zinc-900 border border-white/15 px-4 py-2 text-sm outline-none" />
+        <button type="submit" class="px-4 py-2 rounded-full red-gradient text-white text-xs font-bold">Post</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminGateModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-zinc-950 border border-apGold/40 p-6 space-y-4 relative">
+      <button onclick="closeModal('adminGateModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <h3 class="text-lg font-black text-center">Administrator Access</h3>
+      <input id="adminPinInput" type="password" placeholder="Enter Admin PIN" class="w-full text-center tracking-widest rounded-xl bg-zinc-900 border border-white/15 px-4 py-2.5 text-sm outline-none" />
+      <button onclick="verifyAdminPin()" class="w-full py-2.5 rounded-xl gold-gradient text-black text-sm font-black">Enter Admin Dashboard</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-full bg-zinc-900 border border-apGold/60 text-white text-xs font-semibold shadow-2xl flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-apGold"></i>
+    <span id="toastText">Done</span>
+  </div>
+
+  <script>
+    const ADMIN_PIN_STORAGE_KEY = 'alfredplay_admin_pin';
+    const OFFLINE_VIDEO_CACHE = 'alfredplay-watched-videos-v1';
+    const CATEGORIES = ['All', 'Drama', 'Comedy', 'Action', 'Romance', 'Faith', 'Lifestyle'];
+
+    const DEFAULT_STATE = {
+      settings: { priceNLe: 20, accessDays: 30 },
+      followingOfficial: false,
+      currentUser: null,
+      series: [],
+      likedEpisodes: [],
+      watchHistory: [],
+      watchedOfflineEpisodes: [],
+      userAccess: {},
+      transactions: [],
+      comments: [],
+    };
+
+    let state = loadState();
+    let selectedCategory = 'All';
+    let searchQuery = '';
+    let isMuted = false;
+    let currentCommentsEpisodeId = null;
+    let pendingPaymentSeriesId = null;
+    let selectedPayMethod = 'Orange Money';
+    let authMode = 'login';
+    let activeAdminTab = 'overview';
+    let adminAuthenticated = false;
+    let feedObserver = null;
+    let protectedVideoUrls = {};
+    let offlineObjectUrls = {};
+    let approvalSyncInFlight = false;
+    let adminStatsCache = null;
+    const hideTimers = new Map();
+
+    function loadState() {
+      try {
+        const s = JSON.parse(localStorage.getItem('alfredplay_state_v1') || 'null');
+        if (s) return { ...DEFAULT_STATE, ...s, settings: { priceNLe: 20, accessDays: 30 } };
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+    function saveState() { try { localStorage.setItem('alfredplay_state_v1', JSON.stringify(state)); } catch {} }
+    function isEpisodeFree(epNum) { return Number(epNum) <= 3; }
+    function slugifySeriesId(t) { return String(t || 'series').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+    function getCustomerPhoneKey() { return (state.currentUser?.phone || localStorage.getItem('alfredplay_last_phone') || '').replace(/\s+/g, ''); }
+    function getAdminPin() { return (document.getElementById('adminPinInput')?.value || sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '').trim(); }
+    function isSeriesUnlocked(id) { const a = state.userAccess[id]; return Boolean(a && new Date(a.expiresAt).getTime() > Date.now()); }
+    function getDaysRemaining(id) { const a = state.userAccess[id]; return a ? Math.max(0, Math.ceil((new Date(a.expiresAt).getTime() - Date.now()) / 86400000)) : 0; }
+    function isEpisodeWatchedOffline(id) { return state.watchedOfflineEpisodes.includes(id); }
+    function getAllEpisodesFlat() { const list = []; state.series.forEach(s => s.episodes.forEach(ep => list.push({ ...ep, series: s }))); return list; }
+    function formatNumber(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n || 0); }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); lucide.createIcons(); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    async function postStats(payload) {
+      try {
+        await fetch('/.netlify/functions/stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch {}
+    }
+
+    async function saveEpisodeForOffline(epId, sourceUrl) {
+      if (!sourceUrl || sourceUrl.startsWith('blob:')) return;
+      try {
+        if ('caches' in window && navigator.onLine) {
+          const cache = await caches.open(OFFLINE_VIDEO_CACHE);
+          const existing = await cache.match(sourceUrl);
+          if (!existing) {
+            const resp = await fetch(sourceUrl, { mode: 'cors' });
+            if (resp && resp.ok) await cache.put(sourceUrl, resp.clone());
+          }
+        }
+      } catch {}
+      if (!state.watchedOfflineEpisodes.includes(epId)) {
+        state.watchedOfflineEpisodes.push(epId);
+        saveState();
+      }
+    }
+
+    async function getOfflineVideoUrl(epId, sourceUrl) {
+      if (offlineObjectUrls[epId]) return offlineObjectUrls[epId];
+      if (!('caches' in window)) return '';
+      try {
+        const cache = await caches.open(OFFLINE_VIDEO_CACHE);
+        for (const u of [sourceUrl, protectedVideoUrls[epId]].filter(Boolean)) {
+          const match = await cache.match(u);
+          if (match) {
+            const url = URL.createObjectURL(await match.blob());
+            offlineObjectUrls[epId] = url;
+            return url;
+          }
+        }
+      } catch {}
+      return '';
+    }
+
+    function scheduleAutoHideControls(slide) {
+      const epId = slide.dataset.epId;
+      clearTimeout(hideTimers.get(epId));
+      slide.classList.remove('controls-hidden');
+      const video = slide.querySelector('video');
+      if (video && !video.paused) {
+        hideTimers.set(epId, setTimeout(() => slide.classList.add('controls-hidden'), 5000));
+      }
+    }
+
+    function toggleControlsOnTap(slide) {
+      const epId = slide.dataset.epId;
+      clearTimeout(hideTimers.get(epId));
+      if (slide.classList.contains('controls-hidden')) {
+        scheduleAutoHideControls(slide);
+      } else {
+        slide.classList.add('controls-hidden');
+      }
+    }
+
+    async function syncSharedCatalog() {
+      try {
+        const res = await fetch('./catalog.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.series)) return;
+        state.series = data.series.map(item => ({
+          id: item.id || slugifySeriesId(item.title),
+          title: item.title,
+          category: item.category || 'Drama',
+          description: item.description || '',
+          poster: item.poster || `https://placehold.co/600x900/141418/d4af37?text=${encodeURIComponent(item.title)}`,
+          purchases: item.purchases || 0,
+          episodes: (item.episodes || []).map((ep, i) => ({
+            id: `${item.id || slugifySeriesId(item.title)}-e${ep.ep || i + 1}`,
+            num: ep.ep || i + 1,
+            title: ep.title || `Episode ${ep.ep || i + 1}`,
+            views: ep.views || 0,
+            likes: ep.likes || 0,
+            duration: ep.duration || '3:00',
+            videoUrl: ep.videoUrl || '',
+          })),
+        }));
+        saveState();
+        renderHome();
+      } catch {}
+    }
+
+    async function syncApprovedAccessFromServer(targetSeriesIds = null) {
+      if (approvalSyncInFlight || navigator.onLine === false) return false;
+      const phoneKey = getCustomerPhoneKey();
+      if (!phoneKey) return false;
+      const ids = new Set(Array.isArray(targetSeriesIds) && targetSeriesIds.length ? targetSeriesIds : state.series.map(s => s.id));
+      approvalSyncInFlight = true;
+      let changed = false;
+      try {
+        for (const seriesId of ids) {
+          if (isSeriesUnlocked(seriesId)) continue;
+          const res = await fetch('/.netlify/functions/get-episode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userEmail: phoneKey, seriesId, episode: 4 }),
+          });
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => ({}));
+          if (data && (data.unlocked || data.videoUrl)) {
+            state.userAccess[seriesId] = {
+              purchasedAt: new Date().toISOString(),
+              expiresAt: data.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString(),
+              method: 'Approved',
+              customerPhone: phoneKey,
+            };
+            if (data.videoUrl) protectedVideoUrls[`${seriesId}-e4`] = data.videoUrl;
+            changed = true;
+          }
+        }
+      } catch {}
+      approvalSyncInFlight = false;
+      if (changed) {
+        saveState();
+        renderHome();
+        if (!document.getElementById('view-feed').classList.contains('hidden')) renderFeed();
+        showToast('Payment approved — series unlocked!');
+      }
+      return changed;
+    }
+
+    function switchView(view) {
+      ['home', 'feed', 'account', 'admin'].forEach(v => document.getElementById('view-' + v).classList.add('hidden'));
+      const target = document.getElementById('view-' + view);
+      target.classList.remove('hidden');
+      if (view === 'feed') target.classList.add('flex');
+      document.getElementById('mobileSearchWrap').style.display = view === 'home' ? '' : 'none';
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('text-apGold', btn.dataset.nav === view);
+        btn.classList.toggle('text-zinc-400', btn.dataset.nav !== view);
+      });
+      if (view === 'home') renderHome();
+      if (view === 'feed') { renderFeed(); syncApprovedAccessFromServer(); }
+      if (view === 'account') renderAccount();
+      if (view === 'admin') renderAdmin();
+      lucide.createIcons();
+    }
+
+    function openFeedAt(index) {
+      switchView('feed');
+      setTimeout(() => {
+        const slides = document.getElementById('snapFeedContainer').querySelectorAll('.snap-slide');
+        if (slides[index]) slides[index].scrollIntoView({ behavior: 'auto' });
+      }, 60);
+    }
+
+    function openFeedEpisode(episodeId) {
+      const idx = getAllEpisodesFlat().findIndex(x => x.id === episodeId);
+      openFeedAt(idx >= 0 ? idx : 0);
+    }
+
+    function handleSearch(val) { searchQuery = val.trim().toLowerCase(); renderHome(); }
+    function selectCategory(cat) { selectedCategory = cat; renderHome(); }
+
+    function renderHome() {
+      const featured = state.series[0];
+      if (featured) {
+        document.getElementById('heroBanner').innerHTML = `
+          <img src="${featured.poster}" onerror="this.style.display='none'" alt="${featured.title}" class="absolute inset-0 w-full h-full object-cover opacity-50" />
+          <div class="absolute inset-0" style="background: linear-gradient(90deg, #000 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0.35) 100%);"></div>
+          <div class="relative z-10 p-5 sm:p-8 max-w-xl space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full red-gradient text-[10px] font-black uppercase">Featured</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Ep 1–3 FREE</span>
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black">${featured.title}</h1>
+            <p class="text-xs sm:text-sm text-zinc-300">${featured.description}</p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button onclick="openFeedEpisode('${featured.episodes[0]?.id || ''}')" class="px-5 py-2.5 rounded-full red-gradient text-white text-sm font-bold">Watch Free Ep 1</button>
+              <button onclick="openPaymentModal('${featured.id}')" class="px-5 py-2.5 rounded-full bg-white/10 border border-apGold/50 text-apGold text-sm font-bold">Unlock All • NLe 20</button>
+            </div>
+          </div>
+        `;
+      }
+      document.getElementById('categoryChips').innerHTML = CATEGORIES.map(cat => `
+        <button onclick="selectCategory('${cat}')" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold border ${selectedCategory === cat ? 'gold-gradient text-black border-transparent' : 'bg-zinc-900 text-zinc-300 border-white/10'}">${cat}</button>
+      `).join('');
+      const filtered = state.series.filter(s => (selectedCategory === 'All' || s.category === selectedCategory) && (!searchQuery || s.title.toLowerCase().includes(searchQuery)));
+      document.getElementById('seriesCountLabel').textContent = `${filtered.length} series`;
+      const topEps = [...getAllEpisodesFlat()].sort((a, b) => b.views - a.views).slice(0, 6);
+      document.getElementById('trendingRow').innerHTML = topEps.map(ep => {
+        const locked = !isEpisodeWatchedOffline(ep.id) && !isEpisodeFree(ep.num) && !isSeriesUnlocked(ep.series.id);
+        return `<div onclick="openFeedEpisode('${ep.id}')" class="shrink-0 w-40 cursor-pointer"><div class="relative h-60 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900"><img src="${ep.series.poster}" class="w-full h-full object-cover" /><div class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-black ${locked ? 'bg-apRed' : 'bg-emerald-500 text-black'}">${locked ? 'LOCKED' : 'FREE'}</div><div class="absolute bottom-2 inset-x-2 text-xs font-bold truncate">${ep.series.title} • Ep ${ep.num}</div></div></div>`;
+      }).join('');
+      document.getElementById('popularSeriesGrid').innerHTML = filtered.map(s => `
+        <div class="rounded-2xl overflow-hidden bg-apCard border border-white/10 flex flex-col">
+          <div class="relative h-48 cursor-pointer" onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')"><img src="${s.poster}" class="w-full h-full object-cover" /></div>
+          <div class="p-4 space-y-3">
+            <div><h3 class="text-base font-black">${s.title}</h3><p class="text-xs text-zinc-400 line-clamp-2">${s.description}</p></div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')" class="py-2 rounded-xl red-gradient text-white text-xs font-bold">Watch Now</button>
+              <button onclick="openPaymentModal('${s.id}')" class="py-2 rounded-xl bg-zinc-900 border border-apGold/40 text-apGold text-xs font-bold">NLe 20</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('latestEpisodesGrid').innerHTML = getAllEpisodesFlat().slice(0, 8).map(ep => `
+        <div onclick="openFeedEpisode('${ep.id}')" class="rounded-2xl bg-apCard border border-white/10 p-3 cursor-pointer"><div class="text-[10px] font-bold text-apGold truncate">${ep.series.title}</div><div class="text-xs font-bold truncate">Ep ${ep.num}: ${ep.title}</div></div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function resolveProtectedVideo(ep) {
+      const offlineUrl = await getOfflineVideoUrl(ep.id, ep.videoUrl);
+      if (offlineUrl) return offlineUrl;
+      if (ep.videoUrl) return ep.videoUrl;
+      if (protectedVideoUrls[ep.id]) return protectedVideoUrls[ep.id];
+      const phoneKey = getCustomerPhoneKey();
+      if (!phoneKey) return '';
+      try {
+        const res = await fetch('/.netlify/functions/get-episode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userEmail: phoneKey, seriesId: ep.series.id, episode: ep.num }),
+        });
+        if (!res.ok) return '';
+        const data = await res.json();
+        if (data.videoUrl) { protectedVideoUrls[ep.id] = data.videoUrl; return data.videoUrl; }
+      } catch {}
+      return '';
+    }
+
+    function renderFeed() {
+      const container = document.getElementById('snapFeedContainer');
+      const flat = getAllEpisodesFlat();
+      container.innerHTML = flat.map((ep, idx) => {
+        const unlocked = isSeriesUnlocked(ep.series.id);
+        const offlineReady = isEpisodeWatchedOffline(ep.id);
+        const locked = !offlineReady && !isEpisodeFree(ep.num) && !unlocked;
+        const liked = state.likedEpisodes.includes(ep.id);
+        return `
+          <div class="snap-slide relative w-full overflow-hidden flex items-end protected-media bg-black" data-idx="${idx}" data-ep-id="${ep.id}" data-series-id="${ep.series.id}" data-ep-num="${ep.num}" oncontextmenu="return false;">
+            <div class="absolute inset-0 flex items-center justify-center bg-black" onclick="toggleControlsOnTap(this.closest('.snap-slide'))">
+              ${(ep.videoUrl || !locked)
+                ? `<video ${ep.videoUrl ? `src="${ep.videoUrl}"` : ''} poster="${ep.series.poster}" preload="metadata" playsinline controls ${isMuted ? 'muted' : ''} controlsList="nodownload noplaybackrate" class="w-full h-full object-cover"></video>`
+                : `<img src="${ep.series.poster}" class="w-full h-full object-cover opacity-90" />`}
+            </div>
+            ${locked ? `
+              <div class="absolute inset-0 z-20 bg-black/75 flex flex-col items-center justify-center text-center p-6 space-y-3">
+                <h3 class="text-xl font-black">${ep.series.title} • Ep ${ep.num}</h3>
+                <button onclick="openPaymentModal('${ep.series.id}')" class="px-7 py-3 rounded-full gold-gradient text-black text-sm font-black">Unlock Full Series • NLe 20</button>
+              </div>
+            ` : ''}
+            <div class="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4 ap-overlay-ui">
+              <button onclick="toggleLike('${ep.id}')" class="flex flex-col items-center gap-1"><div class="w-11 h-11 rounded-full bg-black/50 border border-white/15 flex items-center justify-center ${liked ? 'text-apRed' : 'text-white'}"><i data-lucide="heart" class="w-5 h-5 ${liked ? 'fill-current' : ''}"></i></div><span class="text-[11px] font-bold">${formatNumber(ep.likes + (liked ? 1 : 0))}</span></button>
+              <button onclick="openComments('${ep.id}')" class="flex flex-col items-center gap-1"><div class="w-11 h-11 rounded-full bg-black/50 border border-white/15 flex items-center justify-center text-white"><i data-lucide="message-circle" class="w-5 h-5"></i></div></button>
+            </div>
+            <div class="relative z-10 w-full p-4 pr-16 pb-6 pointer-events-none ap-overlay-ui">
+              <span class="text-xs font-bold text-apGold">${ep.series.title} • Ep ${ep.num}</span>
+              <h3 class="text-lg font-black">${ep.title}</h3>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.snap-slide').forEach(slide => {
+        const video = slide.querySelector('video');
+        if (!video) return;
+        video.addEventListener('play', () => scheduleAutoHideControls(slide));
+        video.addEventListener('pause', () => { clearTimeout(hideTimers.get(slide.dataset.epId)); slide.classList.remove('controls-hidden'); });
+        video.addEventListener('ended', async () => {
+          const ep = getAllEpisodesFlat().find(x => x.id === slide.dataset.epId);
+          const src = ep?.videoUrl || protectedVideoUrls[slide.dataset.epId] || video.currentSrc || '';
+          await saveEpisodeForOffline(slide.dataset.epId, src);
+          const nextIdx = Number(slide.dataset.idx) + 1;
+          const nextSlide = container.querySelector(`.snap-slide[data-idx="${nextIdx}"]`);
+          if (nextSlide) nextSlide.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      if (feedObserver) feedObserver.disconnect();
+      feedObserver = new IntersectionObserver(async (entries) => {
+        for (const entry of entries) {
+          const slide = entry.target;
+          const video = slide.querySelector('video');
+          if (entry.isIntersecting) {
+            const ep = getAllEpisodesFlat().find(x => x.id === slide.dataset.epId);
+            if (!ep || !video) continue;
+            if (!isEpisodeWatchedOffline(ep.id) && !isEpisodeFree(ep.num) && !isSeriesUnlocked(ep.series.id)) {
+              if (await syncApprovedAccessFromServer([ep.series.id])) return;
+            }
+            const url = await resolveProtectedVideo(ep);
+            if (url && video.getAttribute('src') !== url) { video.src = url; video.load(); }
+            video.muted = isMuted;
+            video.play().catch(() => {});
+          } else if (video) {
+            video.pause();
+          }
+        }
+      }, { root: container, threshold: 0.65 });
+      container.querySelectorAll('.snap-slide').forEach(s => feedObserver.observe(s));
+      lucide.createIcons();
+    }
+
+    function toggleMute() { isMuted = !isMuted; document.querySelectorAll('#snapFeedContainer video').forEach(v => v.muted = isMuted); }
+    function toggleLike(epId) {
+      const i = state.likedEpisodes.indexOf(epId);
+      const liked = i < 0;
+      if (liked) state.likedEpisodes.push(epId); else state.likedEpisodes.splice(i, 1);
+      saveState(); renderFeed();
+      postStats({ action: 'like', delta: liked ? 1 : -1 });
+    }
+    function openComments(epId) { currentCommentsEpisodeId = epId; renderCommentsList(); openModal('commentsDrawer'); }
+    function renderCommentsList() {
+      const list = state.comments.filter(c => c.episodeId === currentCommentsEpisodeId);
+      document.getElementById('commentsCountBadge').textContent = list.length;
+      document.getElementById('commentsList').innerHTML = list.map(c => `<div class="rounded-xl bg-zinc-900 p-3 text-xs"><strong class="text-apGold">${c.author}</strong>: ${c.text}</div>`).join('') || '<div class="text-xs text-zinc-500">No comments yet.</div>';
+    }
+    function submitNewComment(e) {
+      e.preventDefault();
+      const input = document.getElementById('newCommentInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const author = state.currentUser?.name || 'Guest';
+      state.comments.unshift({ id: 'c-' + Date.now(), episodeId: currentCommentsEpisodeId, author, text });
+      input.value = '';
+      saveState(); renderCommentsList();
+      postStats({ action: 'comment', epId: currentCommentsEpisodeId, author, text });
+    }
+
+    function openPaymentModal(seriesId) {
+      pendingPaymentSeriesId = seriesId;
+      const s = state.series.find(x => x.id === seriesId);
+      document.getElementById('paySeriesTitle').textContent = s?.title || seriesId;
+      document.getElementById('payPhoneInput').value = getCustomerPhoneKey();
+      document.getElementById('payTxIdInput').value = '';
+      document.getElementById('payErrorMsg').classList.add('hidden');
+      document.getElementById('paymentStepForm').classList.remove('hidden');
+      document.getElementById('paymentStepLoading').classList.add('hidden');
+      document.getElementById('paymentStepSuccess').classList.add('hidden');
+      openModal('paymentModal');
+    }
+    function selectPayMethod(m) { selectedPayMethod = m; }
+    async function processSeriesPayment() {
+      const phoneKey = document.getElementById('payPhoneInput').value.trim().replace(/\s+/g, '');
+      const txId = document.getElementById('payTxIdInput').value.trim().toUpperCase();
+      const errEl = document.getElementById('payErrorMsg');
+      if (!phoneKey || !txId) { errEl.textContent = 'Enter phone number and Transaction ID.'; errEl.classList.remove('hidden'); return; }
+      localStorage.setItem('alfredplay_last_phone', phoneKey);
+      document.getElementById('paymentStepForm').classList.add('hidden');
+      document.getElementById('paymentStepLoading').classList.remove('hidden');
+      const res = await fetch('/.netlify/functions/verify-payment', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method: selectedPayMethod, txId, seriesId: pendingPaymentSeriesId, phone: phoneKey, userEmail: phoneKey, amountNle: 20 }),
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('paymentStepLoading').classList.add('hidden');
+      if (res.status === 409) { document.getElementById('paymentStepForm').classList.remove('hidden'); errEl.textContent = data.error || 'Transaction ID already used.'; errEl.classList.remove('hidden'); return; }
+      document.getElementById('paymentStepSuccess').classList.remove('hidden');
+      document.getElementById('paySuccessTitle').textContent = 'Pending Admin Approval';
+      document.getElementById('paySuccessDesc').textContent = data.message || `Receipt ${txId} submitted.`;
+    }
+    function finishPaymentSuccess() { closeModal('paymentModal'); syncApprovedAccessFromServer([pendingPaymentSeriesId]); }
+
+    function updateHeaderAuthUI() { document.getElementById('headerAuthLabel').textContent = state.currentUser ? state.currentUser.name.split(' ')[0] : 'Login'; }
+    function handleHeaderAuthClick() { if (state.currentUser) switchView('account'); else openModal('authModal'); }
+    function setAuthMode(m) { authMode = m; document.getElementById('regNameWrap').classList.toggle('hidden', m !== 'register'); document.getElementById('regPhoneWrap').classList.toggle('hidden', m !== 'register'); }
+    function submitAuthForm(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const phone = document.getElementById('authPhone').value.trim().replace(/\s+/g, '') || '+23276000000';
+      const name = document.getElementById('authFullName').value.trim() || email.split('@')[0];
+      state.currentUser = { name, phone, email };
+      localStorage.setItem('alfredplay_last_phone', phone);
+      saveState(); updateHeaderAuthUI(); closeModal('authModal'); switchView('account');
+      postStats({ action: 'register', name, contact: phone || email });
+    }
+    function renderAccount() {
+      const el = document.getElementById('view-account');
+      el.innerHTML = state.currentUser
+        ? `<div class="rounded-2xl bg-apCard border border-white/10 p-6"><h2 class="text-xl font-black">${state.currentUser.name}</h2><p class="text-xs text-zinc-400">${state.currentUser.phone}</p></div>`
+        : `<div class="max-w-md mx-auto mt-12 rounded-3xl bg-apCard border border-white/10 p-8 text-center"><button onclick="openModal('authModal')" class="w-full py-3 rounded-xl red-gradient text-white text-sm font-bold">Login / Register</button></div>`;
+    }
+
+    function openAdminGate() { if (adminAuthenticated) switchView('admin'); else openModal('adminGateModal'); }
+    async function verifyAdminPin() {
+      const pin = getAdminPin();
+      const res = await fetch(`/.netlify/functions/approve-payment?pin=${encodeURIComponent(pin)}`);
+      if (!res.ok) { showToast('Invalid Admin PIN'); return; }
+      sessionStorage.setItem(ADMIN_PIN_STORAGE_KEY, pin);
+      adminAuthenticated = true; closeModal('adminGateModal'); switchView('admin');
+    }
+    function setAdminTab(t) { activeAdminTab = t; renderAdmin(); if (t === 'payments') loadPendingPayments(); if (t === 'stats') loadAdminStats(); }
+
+    async function loadAdminStats() {
+      const pin = getAdminPin();
+      const res = await fetch(`/.netlify/functions/stats?pin=${encodeURIComponent(pin)}`);
+      if (res.ok) { adminStatsCache = await res.json(); renderAdmin(); }
+    }
+
+    async function deleteSeriesAdmin(seriesId) {
+      if (!confirm(`Delete "${seriesId}" from catalog and Blobs?`)) return;
+      const pin = getAdminPin();
+      const res = await fetch('/.netlify/functions/delete-series', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, seriesId }),
+      });
+      if (res.ok) { state.series = state.series.filter(s => s.id !== seriesId); saveState(); renderAdmin(); showToast('Series deleted'); }
+      else showToast('Delete failed');
+    }
+
+    function renderAdmin() {
+      const el = document.getElementById('view-admin');
+      const tabs = [
+        { id: 'overview', label: 'Series & Delete' },
+        { id: 'upload', label: 'Upload Series' },
+        { id: 'payments', label: 'Payments' },
+        { id: 'stats', label: 'Analytics' },
+      ];
+      let body = '';
+      if (activeAdminTab === 'overview') {
+        body = `<div class="grid gap-3">${state.series.map(s => `<div class="rounded-xl bg-apCard border border-white/10 p-4 flex items-center justify-between"><div><div class="font-bold">${s.title}</div><div class="text-xs text-zinc-400">${s.id} • ${s.episodes.length} eps</div></div><button onclick="deleteSeriesAdmin('${s.id}')" class="px-3 py-1.5 rounded-lg bg-apRed text-white text-xs font-bold">Delete</button></div>`).join('') || '<div class="text-xs text-zinc-400">No series yet.</div>'}</div>`;
+      } else if (activeAdminTab === 'upload') {
+        const rows = Array.from({ length: 60 }, (_, i) => {
+          const ep = i + 1;
+          return `<div class="grid sm:grid-cols-12 gap-2 rounded-xl bg-zinc-900 p-2"><div class="sm:col-span-2 text-xs font-bold ${ep <= 3 ? 'text-emerald-400' : 'text-apGold'}">Ep ${ep} ${ep <= 3 ? '(FREE)' : '(PAID)'}</div><input id="upEpTitle_${ep}" placeholder="Title" class="sm:col-span-4 rounded bg-zinc-950 border border-white/10 px-2 py-1 text-xs" /><input id="upEpUrl_${ep}" placeholder="https://.../ep${ep}.mp4" class="sm:col-span-6 rounded bg-zinc-950 border border-white/10 px-2 py-1 text-xs" /></div>`;
+        }).join('');
+        body = `<form onsubmit="handleAdminUploadSeries(event)" class="max-w-3xl rounded-2xl bg-apCard border border-white/10 p-5 space-y-3"><div class="grid sm:grid-cols-2 gap-3"><input id="upTitle" required placeholder="Series Name" class="rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm" /><select id="upCategory" class="rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm">${CATEGORIES.filter(c => c !== 'All').map(c => `<option>${c}</option>`).join('')}</select></div><input id="upPoster" placeholder="Poster Image URL (.jpg/.png)" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm" /><textarea id="upDesc" required placeholder="Description" class="w-full rounded-xl bg-zinc-900 border border-white/10 px-3 py-2 text-sm"></textarea><div class="max-h-80 overflow-y-auto space-y-2">${rows}</div><button class="px-6 py-2.5 rounded-xl gold-gradient text-black text-sm font-black">Publish Series Online</button><p id="uploadSeriesStatus" class="text-xs text-apGold"></p></form>`;
+      } else if (activeAdminTab === 'payments') {
+        body = `<div class="rounded-2xl bg-apCard border border-white/10 p-5 space-y-3"><button onclick="loadPendingPayments()" class="px-4 py-2 rounded-xl gold-gradient text-black text-xs font-black">Refresh</button><p id="adminPaymentsStatus" class="text-xs text-zinc-400"></p><div id="adminPaymentsList" class="grid gap-3"></div></div>`;
+      } else {
+        const st = adminStatsCache || { likesCount: 0, followers: [], visitors: [], comments: [] };
+        body = `<div class="grid sm:grid-cols-2 gap-4"><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Total Likes</div><div class="text-2xl font-black text-apGold">${st.likesCount}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Followers</div><div class="text-2xl font-black">${st.followers.length}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Registered Visitors</div><div class="text-2xl font-black">${st.visitors.length}</div></div><div class="rounded-2xl bg-apCard border border-white/10 p-4"><div class="text-xs text-zinc-400">Recent Comments</div><div class="space-y-1 mt-2 text-xs">${st.comments.slice(0, 8).map(c => `<div><strong>${c.author}:</strong> ${c.text}</div>`).join('') || 'None'}</div></div></div>`;
+      }
+      el.innerHTML = `<div class="flex flex-wrap gap-2 items-center justify-between"><h2 class="text-2xl font-black">Admin Dashboard</h2><div class="flex gap-2">${tabs.map(t => `<button onclick="setAdminTab('${t.id}')" class="px-3.5 py-2 rounded-full text-xs font-bold border ${activeAdminTab === t.id ? 'gold-gradient text-black border-transparent' : 'bg-zinc-900 border-white/10'}">${t.label}</button>`).join('')}</div></div>${body}`;
+    }
+
+    async function handleAdminUploadSeries(e) {
+      e.preventDefault();
+      const title = document.getElementById('upTitle').value.trim();
+      const category = document.getElementById('upCategory').value;
+      const poster = document.getElementById('upPoster').value.trim() || `https://placehold.co/600x900/141418/d4af37?text=${encodeURIComponent(title)}`;
+      const description = document.getElementById('upDesc').value.trim();
+      const seriesId = slugifySeriesId(title);
+      const episodes = [];
+      for (let ep = 1; ep <= 60; ep++) {
+        const epTitle = (document.getElementById(`upEpTitle_${ep}`)?.value || '').trim();
+        const videoUrl = (document.getElementById(`upEpUrl_${ep}`)?.value || '').trim();
+        if (!epTitle && !videoUrl) continue;
+        episodes.push({ ep, title: epTitle || `Episode ${ep}`, free: ep <= 3, ...(videoUrl ? { videoUrl } : {}) });
+      }
+      const res = await fetch('/.netlify/functions/publish-series', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: getAdminPin(), seriesItem: { id: seriesId, title, category, poster, description, priceNle: 20, accessDays: 30, episodes } }),
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('uploadSeriesStatus').textContent = res.ok ? `Published (${data.paidEpisodesSaved || 0} paid MP4s saved)!` : `Failed (${res.status})`;
+      await syncSharedCatalog();
+    }
+
+    async function loadPendingPayments() {
+      const res = await fetch(`/.netlify/functions/approve-payment?pin=${encodeURIComponent(getAdminPin())}`);
+      const data = await res.json().catch(() => ({}));
+      const payments = data.payments || [];
+      document.getElementById('adminPaymentsStatus').textContent = `${payments.length} receipt(s).`;
+      document.getElementById('adminPaymentsList').innerHTML = payments.map(p => `<div class="rounded-xl bg-zinc-900 border border-white/10 p-3 flex justify-between items-center text-xs"><div><strong>${p.txId}</strong> • ${p.seriesId} • ${p.userEmail} (${p.status})</div>${p.status === 'pending_review' ? `<div class="flex gap-2"><button onclick="reviewPayment('${p.txId}','approve')" class="px-3 py-1.5 rounded bg-emerald-500 text-black font-black">Approve</button><button onclick="reviewPayment('${p.txId}','reject')" class="px-3 py-1.5 rounded bg-apRed text-white font-bold">Reject</button></div>` : ''}</div>`).join('');
+    }
+    async function reviewPayment(txId, action) {
+      const res = await fetch('/.netlify/functions/approve-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: getAdminPin(), txId, action }) });
+      if (res.ok) { showToast(`Payment ${action}d`); loadPendingPayments(); }
+    }
+
+    (() => {
+      const btn = document.getElementById('installAppBtn');
+      if (!btn) return;
+      let deferredPrompt = null;
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      if (!standalone && isIos) btn.hidden = false;
+      window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; btn.hidden = false; });
+      btn.addEventListener('click', async () => {
+        if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; btn.hidden = true; return; }
+        alert(isIos ? "On iPhone/Safari: tap Share then 'Add to Home Screen'." : "Open your browser menu and tap 'Install app'.");
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+      }
+    })();
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateHeaderAuthUI();
+      renderHome();
+      await syncSharedCatalog();
+      await syncApprovedAccessFromServer();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
