@@ -127,7 +127,7 @@
   <!-- ===================== MAIN CONTENT ===================== -->
   <main class="flex-1 pb-4">
     <section id="view-home" class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-8">
-      <div id="heroBanner" class="rounded-3xl overflow-hidden border border-white/10 bg-zinc-950 flex flex-col shadow-2xl"></div>
+      <div id="heroBanner" class="min-w-0 rounded-3xl overflow-hidden border border-white/10 bg-zinc-950 flex flex-col shadow-2xl"></div>
       <div class="space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm sm:text-base font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
@@ -303,6 +303,7 @@
     function saveState() { try { localStorage.setItem('alfredplay_state_v1', JSON.stringify(state)); } catch {} }
     function isEpisodeFree(epNum) { return Number(epNum) <= 3; }
     function slugifySeriesId(t) { return String(t || 'series').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+    function formatDisplayTitle(t) { return String(t || '').replace(/_/g, ' ').trim(); }
     function getCustomerPhoneKey() { return (state.currentUser?.phone || localStorage.getItem('alfredplay_last_phone') || '').replace(/\s+/g, ''); }
     function getAdminPin() { return (document.getElementById('adminPinInput')?.value || sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '').trim(); }
     function isSeriesUnlocked(id) { const a = state.userAccess[id]; return Boolean(a && new Date(a.expiresAt).getTime() > Date.now()); }
@@ -497,16 +498,17 @@
     function renderHome() {
       const featured = state.series[0];
       if (featured) {
+        const displayTitle = formatDisplayTitle(featured.title);
         document.getElementById('heroBanner').innerHTML = `
           <div class="w-full h-56 sm:h-80 bg-black overflow-hidden">
-            <img src="${featured.poster}" onerror="this.style.display='none'" alt="${featured.title}" class="w-full h-full object-cover" />
+            <img src="${featured.poster}" onerror="this.style.display='none'" alt="${displayTitle}" class="w-full h-full object-cover" />
           </div>
-          <div class="p-5 sm:p-8 space-y-3 bg-zinc-950 border-t border-white/10">
+          <div class="min-w-0 p-5 sm:p-8 space-y-3 bg-zinc-950 border-t border-white/10">
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-2.5 py-0.5 rounded-full red-gradient text-[10px] font-black uppercase">Featured</span>
               <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Ep 1–3 FREE</span>
             </div>
-            <h1 class="text-2xl sm:text-4xl font-black">${featured.title}</h1>
+            <h1 class="text-xl sm:text-4xl font-black break-words whitespace-normal leading-tight">${displayTitle}</h1>
             <p class="text-xs sm:text-sm text-zinc-300 max-w-2xl whitespace-normal break-words">${featured.description}</p>
             <div class="flex flex-wrap gap-3 pt-1">
               <button onclick="openFeedEpisode('${featured.episodes[0]?.id || ''}')" class="px-5 py-2.5 rounded-full red-gradient text-white text-sm font-bold">Watch Free Ep 1</button>
@@ -528,19 +530,19 @@
       document.getElementById('categoryChips').innerHTML = CATEGORIES.map(cat => `
         <button onclick="selectCategory('${cat}')" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold border ${selectedCategory === cat ? 'gold-gradient text-black border-transparent' : 'bg-zinc-900 text-zinc-300 border-white/10'}">${cat}</button>
       `).join('');
-      const filtered = state.series.filter(s => (selectedCategory === 'All' || s.category === selectedCategory) && (!searchQuery || s.title.toLowerCase().includes(searchQuery)));
+      const filtered = state.series.filter(s => (selectedCategory === 'All' || s.category === selectedCategory) && (!searchQuery || formatDisplayTitle(s.title).toLowerCase().includes(searchQuery)));
       document.getElementById('seriesCountLabel').textContent = `${filtered.length} series`;
       const topEps = [...getAllEpisodesFlat()].sort((a, b) => b.views - a.views).slice(0, 6);
       document.getElementById('trendingRow').innerHTML = topEps.map(ep => {
         const offline = isEpisodeWatchedOffline(ep.id);
         const locked = !offline && !isEpisodeFree(ep.num) && !isSeriesUnlocked(ep.series.id);
-        return `<div onclick="openFeedEpisode('${ep.id}')" class="shrink-0 w-40 cursor-pointer"><div class="relative h-60 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900"><img src="${ep.series.poster}" class="w-full h-full object-cover" /><div class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-black ${offline ? 'bg-sky-500 text-black' : locked ? 'bg-apRed' : 'bg-emerald-500 text-black'}">${offline ? 'OFFLINE' : locked ? 'LOCKED' : 'FREE'}</div><div class="absolute bottom-2 inset-x-2 text-xs font-bold truncate">${ep.series.title} • Ep ${ep.num}</div></div></div>`;
+        return `<div onclick="openFeedEpisode('${ep.id}')" class="shrink-0 w-40 cursor-pointer"><div class="relative h-60 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900"><img src="${ep.series.poster}" class="w-full h-full object-cover" /><div class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-black ${offline ? 'bg-sky-500 text-black' : locked ? 'bg-apRed' : 'bg-emerald-500 text-black'}">${offline ? 'OFFLINE' : locked ? 'LOCKED' : 'FREE'}</div><div class="absolute bottom-2 inset-x-2 text-xs font-bold truncate">${formatDisplayTitle(ep.series.title)} • Ep ${ep.num}</div></div></div>`;
       }).join('');
       document.getElementById('popularSeriesGrid').innerHTML = filtered.map(s => `
         <div class="rounded-2xl overflow-hidden bg-apCard border border-white/10 flex flex-col">
           <div class="relative h-48 cursor-pointer" onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')"><img src="${s.poster}" class="w-full h-full object-cover" /></div>
           <div class="p-4 space-y-3">
-            <div><h3 class="text-base font-black">${s.title}</h3><p class="text-xs text-zinc-300 whitespace-normal break-words">${s.description}</p></div>
+            <div><h3 class="text-base font-black break-words whitespace-normal">${formatDisplayTitle(s.title)}</h3><p class="text-xs text-zinc-300 whitespace-normal break-words">${s.description}</p></div>
             <div class="grid grid-cols-2 gap-2">
               <button onclick="openFeedEpisode('${s.episodes[0]?.id || ''}')" class="py-2 rounded-xl red-gradient text-white text-xs font-bold">Watch Now</button>
               <button onclick="openPaymentModal('${s.id}')" class="py-2 rounded-xl bg-zinc-900 border border-apGold/40 text-apGold text-xs font-bold">NLe 20</button>
@@ -549,7 +551,7 @@
         </div>
       `).join('');
       document.getElementById('latestEpisodesGrid').innerHTML = getAllEpisodesFlat().slice(0, 8).map(ep => `
-        <div onclick="openFeedEpisode('${ep.id}')" class="rounded-2xl bg-apCard border border-white/10 p-3 cursor-pointer"><div class="text-[10px] font-bold text-apGold truncate">${ep.series.title}</div><div class="text-xs font-bold truncate">Ep ${ep.num}: ${ep.title}</div></div>
+        <div onclick="openFeedEpisode('${ep.id}')" class="rounded-2xl bg-apCard border border-white/10 p-3 cursor-pointer"><div class="text-[10px] font-bold text-apGold truncate">${formatDisplayTitle(ep.series.title)}</div><div class="text-xs font-bold truncate">Ep ${ep.num}: ${formatDisplayTitle(ep.title)}</div></div>
       `).join('');
       lucide.createIcons();
     }
@@ -585,6 +587,8 @@
         const liked = state.likedEpisodes.includes(ep.id);
         const commentCount = state.comments.filter(c => c.episodeId === ep.id).length;
         const following = Boolean(state.followingOfficial);
+        const seriesTitle = formatDisplayTitle(ep.series.title);
+        const epTitle = formatDisplayTitle(ep.title);
         return `
           <div class="snap-slide relative w-full overflow-hidden flex items-end protected-media bg-black" data-idx="${idx}" data-ep-id="${ep.id}" data-series-id="${ep.series.id}" data-ep-num="${ep.num}" oncontextmenu="return false;">
             <div class="absolute inset-0 pb-10 flex items-center justify-center bg-black" onclick="toggleControlsOnTap(this.closest('.snap-slide'))">
@@ -594,7 +598,7 @@
             </div>
             ${locked ? `
               <div class="absolute inset-0 z-20 bg-black/75 flex flex-col items-center justify-center text-center p-6 space-y-3">
-                <h3 class="text-xl font-black">${ep.series.title} • Ep ${ep.num}</h3>
+                <h3 class="text-xl font-black break-words whitespace-normal">${seriesTitle} • Ep ${ep.num}</h3>
                 <button onclick="openPaymentModal('${ep.series.id}')" class="px-7 py-3 rounded-full gold-gradient text-black text-sm font-black">Unlock Full Series • NLe 20</button>
               </div>
             ` : ''}
@@ -625,11 +629,11 @@
               </button>
             </div>
             <div class="relative z-10 w-full p-4 pr-16 pb-10 pointer-events-none ap-overlay-ui bg-gradient-to-t from-black/90 via-black/55 to-transparent">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-apGold">${ep.series.title} • Ep ${ep.num}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-apGold break-words">${seriesTitle} • Ep ${ep.num}</span>
                 ${offlineReady ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 text-[9px] font-bold">Offline Ready</span>' : ''}
               </div>
-              <h3 class="text-lg font-black">${ep.title}</h3>
+              <h3 class="text-lg font-black break-words whitespace-normal">${epTitle}</h3>
               ${ep.series.description ? `<p class="text-xs text-zinc-200 mt-1 whitespace-normal break-words leading-snug">${ep.series.description}</p>` : ''}
             </div>
           </div>
@@ -714,8 +718,8 @@
     async function shareEpisode(epId) {
       const ep = getAllEpisodesFlat().find(x => x.id === epId);
       const shareData = {
-        title: ep ? `${ep.series.title} • Ep ${ep.num}` : 'AlfredPlay',
-        text: ep ? `Watch ${ep.series.title} — Episode ${ep.num}: ${ep.title} on AlfredPlay!` : 'Watch series on AlfredPlay!',
+        title: ep ? `${formatDisplayTitle(ep.series.title)} • Ep ${ep.num}` : 'AlfredPlay',
+        text: ep ? `Watch ${formatDisplayTitle(ep.series.title)} — Episode ${ep.num}: ${formatDisplayTitle(ep.title)} on AlfredPlay!` : 'Watch series on AlfredPlay!',
         url: window.location.origin + '/alfredplay.html',
       };
       try {
@@ -752,7 +756,7 @@
     function openPaymentModal(seriesId) {
       pendingPaymentSeriesId = seriesId;
       const s = state.series.find(x => x.id === seriesId);
-      document.getElementById('paySeriesTitle').textContent = s?.title || seriesId;
+      document.getElementById('paySeriesTitle').textContent = s ? formatDisplayTitle(s.title) : seriesId;
       document.getElementById('payPhoneInput').value = getCustomerPhoneKey();
       document.getElementById('payTxIdInput').value = '';
       document.getElementById('payErrorMsg').classList.add('hidden');
@@ -840,7 +844,7 @@
       ];
       let body = '';
       if (activeAdminTab === 'overview') {
-        body = `<div class="grid gap-3">${state.series.map(s => `<div class="rounded-xl bg-apCard border border-white/10 p-4 flex items-center justify-between"><div><div class="font-bold">${s.title}</div><div class="text-xs text-zinc-400">${s.id} • ${s.episodes.length} eps</div></div><button onclick="deleteSeriesAdmin('${s.id}')" class="px-3 py-1.5 rounded-lg bg-apRed text-white text-xs font-bold">Delete</button></div>`).join('') || '<div class="text-xs text-zinc-400">No series yet.</div>'}</div>`;
+        body = `<div class="grid gap-3">${state.series.map(s => `<div class="rounded-xl bg-apCard border border-white/10 p-4 flex items-center justify-between"><div><div class="font-bold">${formatDisplayTitle(s.title)}</div><div class="text-xs text-zinc-400">${s.id} • ${s.episodes.length} eps</div></div><button onclick="deleteSeriesAdmin('${s.id}')" class="px-3 py-1.5 rounded-lg bg-apRed text-white text-xs font-bold">Delete</button></div>`).join('') || '<div class="text-xs text-zinc-400">No series yet.</div>'}</div>`;
       } else if (activeAdminTab === 'upload') {
         const rows = Array.from({ length: 60 }, (_, i) => {
           const ep = i + 1;
