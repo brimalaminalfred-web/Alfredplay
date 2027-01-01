@@ -19,12 +19,11 @@ function openStore(name) {
 }
 
 async function sendPaymentAlert(record, customerName) {
-  const botToken = String(process.env.TELEGRAM_BOT_TOKEN || "").trim();
-  const chatId = String(process.env.TELEGRAM_CHAT_ID || "").trim();
+  const discordUrl = String(process.env.DISCORD_WEBHOOK_URL || "").trim();
+  const ntfyUrl = String(process.env.NTFY_TOPIC_URL || "").trim();
   const webhookUrl = String(process.env.PAYMENT_ALERT_WEBHOOK_URL || "").trim();
 
-  const text = [
-    "🔔 AlfredPlay Pending Payment",
+  const summary = [
     `TxID: ${record.txId}`,
     `Series: ${record.seriesId}`,
     `Amount: NLe ${record.amountNle}`,
@@ -35,17 +34,29 @@ async function sendPaymentAlert(record, customerName) {
 
   const tasks = [];
 
-  if (botToken && chatId) {
+  if (discordUrl) {
     tasks.push(
-      fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      fetch(discordUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          disable_web_page_preview: true,
+          content: `🔔 **AlfredPlay Pending Payment**\n${summary}`,
         }),
-      }).catch((err) => console.error("Telegram alert failed:", err))
+      }).catch((err) => console.error("Discord alert failed:", err))
+    );
+  }
+
+  if (ntfyUrl) {
+    tasks.push(
+      fetch(ntfyUrl, {
+        method: "POST",
+        headers: {
+          Title: "AlfredPlay Pending Payment",
+          Priority: "high",
+          Tags: "money_with_wings,bell",
+        },
+        body: summary,
+      }).catch((err) => console.error("ntfy alert failed:", err))
     );
   }
 
@@ -54,7 +65,12 @@ async function sendPaymentAlert(record, customerName) {
       fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event: "pending_payment", record, customerName, text }),
+        body: JSON.stringify({
+          event: "pending_payment",
+          record,
+          customerName,
+          text: `🔔 AlfredPlay Pending Payment\n${summary}`,
+        }),
       }).catch((err) => console.error("Webhook alert failed:", err))
     );
   }
