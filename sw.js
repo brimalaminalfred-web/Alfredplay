@@ -1,4 +1,4 @@
-const CACHE_NAME = "alfredplay-shell-v1";
+const CACHE_NAME = "alfredplay-shell-v2";
 const SHELL_ASSETS = [
   "/alfredplay.html",
   "/manifest.json"
