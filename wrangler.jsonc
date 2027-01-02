@@ -1,0 +1,9 @@
+{
+  "name": "alfredplay",
+  "main": "worker.js",
+  "compatibility_date": "2027-01-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}
