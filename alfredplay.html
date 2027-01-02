@@ -306,10 +306,6 @@
     function formatDisplayTitle(t) { return String(t || '').replace(/_/g, ' ').trim(); }
     function getCustomerPhoneKey() { return (state.currentUser?.phone || localStorage.getItem('alfredplay_last_phone') || '').replace(/\s+/g, ''); }
     function getAdminPin() { return (document.getElementById('adminPinInput')?.value || sessionStorage.getItem(ADMIN_PIN_STORAGE_KEY) || '').trim(); }
-    function getAdminHeaders() {
-      const pin = getAdminPin();
-      return pin ? { 'Content-Type': 'application/json', 'x-admin-pin': pin } : { 'Content-Type': 'application/json' };
-    }
     function isSeriesUnlocked(id) { const a = state.userAccess[id]; return Boolean(a && new Date(a.expiresAt).getTime() > Date.now()); }
     function getDaysRemaining(id) { const a = state.userAccess[id]; return a ? Math.max(0, Math.ceil((new Date(a.expiresAt).getTime() - Date.now()) / 86400000)) : 0; }
     function isEpisodeWatchedOffline(id) { return state.watchedOfflineEpisodes.includes(id); }
@@ -654,6 +650,7 @@
           const ep = getAllEpisodesFlat().find(x => x.id === epId);
           const src = ep?.videoUrl || protectedVideoUrls[epId] || video.currentSrc || '';
 
+          // 1) Immediately scroll down to the next episode
           const nextIdx = Number(slide.dataset.idx) + 1;
           const nextSlide = container.querySelector(`.snap-slide[data-idx="${nextIdx}"]`);
           if (nextSlide) {
@@ -664,6 +661,7 @@
             }
           }
 
+          // 2) Save the finished episode in Cache Storage for offline replay (no data on rewatch)
           saveEpisodeForOffline(epId, src).then((cached) => {
             if (cached) showToast('Saved for offline rewatch!');
           });
@@ -686,6 +684,7 @@
             video.muted = isMuted;
             video.play().catch(() => {});
 
+            // Preload the next episode while the current one plays
             const nextIdx = Number(slide.dataset.idx) + 1;
             const nextSlide = container.querySelector(`.snap-slide[data-idx="${nextIdx}"]`);
             const nextVideo = nextSlide?.querySelector('video');
@@ -808,50 +807,19 @@
         : `<div class="max-w-md mx-auto mt-12 rounded-3xl bg-apCard border border-white/10 p-8 text-center"><button onclick="openModal('authModal')" class="w-full py-3 rounded-xl red-gradient text-white text-sm font-bold">Login / Register</button></div>`;
     }
 
-    function openAdminGate() {
-      if (adminAuthenticated) switchView('admin');
-      else {
-        const input = document.getElementById('adminPinInput');
-        if (input) input.value = '';
-        openModal('adminGateModal');
-      }
-    }
-
+    function openAdminGate() { if (adminAuthenticated) switchView('admin'); else openModal('adminGateModal'); }
     async function verifyAdminPin() {
-      const enteredPin = (document.getElementById('adminPinInput')?.value || '').trim();
-      if (!enteredPin) {
-        showToast('Please enter your Admin PIN');
-        return;
-      }
-
-      try {
-        const res = await fetch('/api/verify-pin', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin: enteredPin }),
-        });
-
-        const data = await res.json().catch(() => ({}));
-
-        if (res.ok && data.ok) {
-          sessionStorage.setItem(ADMIN_PIN_STORAGE_KEY, enteredPin);
-          adminAuthenticated = true;
-          closeModal('adminGateModal');
-          switchView('admin');
-          showToast('Admin PIN verified');
-        } else {
-          showToast(data.error || 'Invalid Admin PIN');
-        }
-      } catch {
-        showToast('Could not verify PIN. Check connection.');
-      }
+      const pin = getAdminPin();
+      const res = await fetch(`/.netlify/functions/approve-payment?pin=${encodeURIComponent(pin)}`);
+      if (!res.ok) { showToast('Invalid Admin PIN'); return; }
+      sessionStorage.setItem(ADMIN_PIN_STORAGE_KEY, pin);
+      adminAuthenticated = true; closeModal('adminGateModal'); switchView('admin');
     }
-
     function setAdminTab(t) { activeAdminTab = t; renderAdmin(); if (t === 'payments') loadPendingPayments(); if (t === 'stats') loadAdminStats(); }
 
     async function loadAdminStats() {
       const pin = getAdminPin();
-      const res = await fetch(`/.netlify/functions/stats?pin=${encodeURIComponent(pin)}`, { headers: getAdminHeaders() });
+      const res = await fetch(`/.netlify/functions/stats?pin=${encodeURIComponent(pin)}`);
       if (res.ok) { adminStatsCache = await res.json(); renderAdmin(); }
     }
 
@@ -859,7 +827,7 @@
       if (!confirm(`Delete "${seriesId}" from catalog and Blobs?`)) return;
       const pin = getAdminPin();
       const res = await fetch('/.netlify/functions/delete-series', {
-        method: 'POST', headers: getAdminHeaders(),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin, seriesId }),
       });
       if (res.ok) { state.series = state.series.filter(s => s.id !== seriesId); saveState(); renderAdmin(); showToast('Series deleted'); }
@@ -913,7 +881,7 @@
         episodes.push({ ep, title: epTitle || `Episode ${ep}`, free: ep <= 3, ...(videoUrl ? { videoUrl } : {}) });
       }
       const res = await fetch('/.netlify/functions/publish-series', {
-        method: 'POST', headers: getAdminHeaders(),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: getAdminPin(), seriesItem: { id: seriesId, title, category, poster, description, priceNle: 20, accessDays: 30, episodes } }),
       });
       const data = await res.json().catch(() => ({}));
@@ -922,14 +890,14 @@
     }
 
     async function loadPendingPayments() {
-      const res = await fetch(`/.netlify/functions/approve-payment?pin=${encodeURIComponent(getAdminPin())}`, { headers: getAdminHeaders() });
+      const res = await fetch(`/.netlify/functions/approve-payment?pin=${encodeURIComponent(getAdminPin())}`);
       const data = await res.json().catch(() => ({}));
       const payments = data.payments || [];
       document.getElementById('adminPaymentsStatus').textContent = `${payments.length} receipt(s).`;
       document.getElementById('adminPaymentsList').innerHTML = payments.map(p => `<div class="rounded-xl bg-zinc-900 border border-white/10 p-3 flex justify-between items-center text-xs"><div><strong>${p.txId}</strong> • ${p.seriesId} • ${p.userEmail} (${p.status})</div>${p.status === 'pending_review' ? `<div class="flex gap-2"><button onclick="reviewPayment('${p.txId}','approve')" class="px-3 py-1.5 rounded bg-emerald-500 text-black font-black">Approve</button><button onclick="reviewPayment('${p.txId}','reject')" class="px-3 py-1.5 rounded bg-apRed text-white font-bold">Reject</button></div>` : ''}</div>`).join('');
     }
     async function reviewPayment(txId, action) {
-      const res = await fetch('/.netlify/functions/approve-payment', { method: 'POST', headers: getAdminHeaders(), body: JSON.stringify({ pin: getAdminPin(), txId, action }) });
+      const res = await fetch('/.netlify/functions/approve-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: getAdminPin(), txId, action }) });
       if (res.ok) { showToast(`Payment ${action}d`); loadPendingPayments(); }
     }
 
